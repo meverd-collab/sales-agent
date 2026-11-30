@@ -1,44 +1,44 @@
-"""CLI for deterministic sales analysis from an explicit JSON input."""
-import argparse, json
+"""Sales Agent v2 entry point. Offline and deterministic; no LLM calls."""
+import argparse, json, os, sys
 from pathlib import Path
-from src.sales_agent import analyze_sales
-
-
-def render_markdown(r):
-    lines=[f"# Sales report — {r['report_month']}","","## Lead qualification","","| Lead | Company | Score | Tier |","|---|---|---:|---|"]
-    for x in r["lead_scores"]:
-        lines.append(f"| {x['lead_id']} | {x.get('company','')} | {x.get('score') if x.get('score') is not None else '—'} | {x['tier']} |")
-    lines += ["","## Market position","","| Product | Comparable competitors | Value-parity price | Position |","|---|---:|---:|---|"]
-    for x in r["market_positions"]:
-        lines.append(f"| {x['product_id']} | {x['comparable_competitors']} | {x['value_parity_price'] if x['value_parity_price'] is not None else '—'} | {x['position']} |")
-    lines += ["","## Proposals","","| Lead | Status | Units | Offer price | Discount | Approval |","|---|---|---:|---:|---:|---|"]
-    for x in r["proposals"]:
-        lines.append(f"| {x['lead_id']} | {x['status']} | {x.get('units','—')} | {x.get('offer_price','—')} | {x.get('discount_pct','—')}% | {x.get('needs_human_approval','—')} |")
-    lines += ["","## Sales performance","","| Rep | Won | Win rate | Open pipeline | Forecast | Target | Status |","|---|---:|---:|---:|---:|---:|---|"]
-    for x in r["sales_performance"]:
-        lines.append(f"| {x['rep']} | {x['won_amount']} | {x['win_rate'] if x['win_rate'] is not None else '—'} | {x['open_pipeline']} | {x['forecast'] if x['forecast'] is not None else '—'} | {x['target']} | {x['forecast_status']} |")
-    lines += ["","## Safety","","- Advisory analysis only.","- No customer contact, offer dispatch, order, payment, or contract is performed.","- Human approval is required for discounts above 10%.",""]
-    return "\n".join(lines)
-
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "src"))
+from sales_agent import analyze_sales  # noqa: E402
 
 def main():
-    p=argparse.ArgumentParser()
-    p.add_argument("--input",default="data/sales_input.json")
-    p.add_argument("--month",default=None)
-    p.add_argument("--today",default=None)
-    p.add_argument("--output-dir",default="output")
-    a=p.parse_args()
-    src=Path(a.input)
-    if not src.is_file():
-        raise SystemExit(f"Input file not found: {src}. Supply a real sales JSON input; no demo data is generated.")
-    data=json.loads(src.read_text(encoding="utf-8"))
-    result=analyze_sales(data,report_month=a.month,today=a.today)
-    out=Path(a.output_dir); out.mkdir(parents=True,exist_ok=True)
-    (out/"sales_report.json").write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
-    md=render_markdown(result)
-    (out/"sales_report.md").write_text(md,encoding="utf-8")
+    parser = argparse.ArgumentParser(description="Deterministic Sales Agent")
+    parser.add_argument("--input", default=os.getenv("SALES_INPUT_FILE", os.getenv("INPUT_PATH", "data/sales_input.json")))
+    parser.add_argument("--month", default=os.getenv("REPORT_MONTH") or None)
+    args = parser.parse_args()
+    input_path = Path(args.input)
+    output = Path(os.getenv("SALES_OUTPUT_DIR", "output"))
+    output.mkdir(parents=True, exist_ok=True)
+    if not input_path.is_file():
+        result = {"status": "insufficient_data", "reason": f"Structured sales input not found: {input_path.as_posix()}", "required_input_contract": "SALES_INPUT_SCHEMA.md", "no_demo_data_used": True, "safety": {"advisory_only": True, "no_customer_contact_or_order_or_payment_is_performed": True}}
+    else:
+        data = json.loads(input_path.read_text(encoding="utf-8"))
+        result = analyze_sales(data, report_month=args.month)
+    (output / "sales_report.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    lines = ["# گزارش مدیر فروش", "", f"**وضعیت:** {result.get('status', 'unknown')}", ""]
+    if result["status"] == "insufficient_data":
+        lines += [result["reason"], "", "قالب داده موردنیاز: SALES_INPUT_SCHEMA.md"]
+    else:
+        lines += [f"**ماه گزارش:** {result['report_month']}", "", f"- تعداد سرنخ‌ها: {len(result['lead_scores'])}", f"- تعداد پیشنهادها: {len(result['proposals'])}", f"- تعداد محصولات بررسی‌شده: {len(result['market_positions'])}", "", "## سرنخ‌ها", "", "| شناسه | امتیاز | گروه | اقدام بعدی |", "|---|---:|---|---|"]
+        for item in result["lead_scores"]:
+            lines.append(f"| {item.get('lead_id', '')} | {item.get('score', '-')} | {item['tier']} | {item.get('next_action', item.get('reason', ''))} |")
+        lines += ["", "## پیشنهادهای فروش", "", "| سرنخ | وضعیت | تعداد | قیمت پیشنهادی | تخفیف | تأیید انسانی |", "|---|---|---:|---:|---:|---|"]
+        for p in result["proposals"]:
+            lines.append(f"| {p.get('lead_id', '')} | {p['status']} | {p.get('units', '-')} | {p.get('offer_price', '-')} | {p.get('discount_pct', '-')}% | {p.get('needs_human_approval', '-')} |")
+        lines += ["", "## پایش عملکرد", "", "| کارشناس | فروش قطعی | نرخ برد | پیش‌بینی | هدف | وضعیت |", "|---|---:|---:|---:|---:|---|"]
+        for p in result["sales_performance"]:
+            lines.append(f"| {p['rep']} | {p['won_amount']} | {p['win_rate']} | {p['forecast']} | {p['target']} | {p['forecast_status']} |")
+        lines += ["", "## محدودیت و کنترل", "", "- خروجی صرفاً پیشنهاد تحلیلی است.", "- هیچ تماس، ارسال پیشنهاد، سفارش، پرداخت یا قراردادی انجام نشده است.", "- پیش‌بینی فروش ساده است و بر اساس مرحله و سن معامله تعدیل نمی‌شود."]
+    md = "\n".join(lines) + "\n"
+    (output / "sales_report.md").write_text(md, encoding="utf-8")
     print(md)
+    summary = os.getenv("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f: f.write(md)
 
-
-if __name__=="__main__":
+if __name__ == "__main__":
     main()
