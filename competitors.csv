@@ -1,0 +1,10 @@
+product,competitor,price,quality,date
+crm_suite,RivalSoft,1100,0.88,2026-10-15
+crm_suite,RivalSoft,1050,0.88,2026-11-20
+crm_suite,CloudCRM,1300,0.95,2026-11-05
+crm_suite,BudgetCRM,850,0.70,2026-11-10
+analytics_pro,DataWiz,2400,0.90,2026-11-12
+analytics_pro,InsightIQ,2900,0.96,2026-11-01
+analytics_pro,CheapBI,1700,0.65,2026-10-28
+support_desk,HelpNow,700,0.82,2026-11-18
+support_desk,TicketPro,950,0.92,2026-11-03

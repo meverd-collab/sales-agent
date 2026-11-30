@@ -1,0 +1,13 @@
+deal_id,rep,product,customer,amount,status,created,closed
+D1,Sara,crm_suite,Acme,28000,won,2026-10-28,2026-11-05
+D2,Sara,analytics_pro,Borealis,45000,won,2026-10-30,2026-11-18
+D3,Sara,support_desk,Cyan,12000,lost,2026-11-01,2026-11-12
+D4,Sara,crm_suite,Dune,30000,open,2026-11-15,
+D5,Omid,analytics_pro,Ember,52000,won,2026-11-02,2026-11-20
+D6,Omid,crm_suite,Flux,18000,lost,2026-11-03,2026-11-14
+D7,Omid,support_desk,Gale,9000,lost,2026-11-04,2026-11-17
+D8,Omid,analytics_pro,Helix,60000,open,2026-11-12,
+D9,Lena,crm_suite,Iris,22000,won,2026-11-01,2026-11-09
+D10,Lena,crm_suite,Jade,26000,won,2026-11-05,2026-11-22
+D11,Lena,support_desk,Kite,8000,won,2026-11-08,2026-11-25
+D12,Lena,analytics_pro,Lark,40000,open,2026-11-18,

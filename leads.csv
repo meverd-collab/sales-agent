@@ -1,0 +1,9 @@
+lead_id,company,industry,region,employees,budget,product_interest,units,need_fit,authority,timeline_days,engagement,source
+L1,Nova Logistics,logistics,EU,350,42000,crm_suite,30,0.90,0.90,20,0.85,webinar
+L2,Bright Retail,retail,MENA,120,15000,analytics_pro,8,0.70,0.60,45,0.60,inbound
+L3,Kappa Bank,finance,EU,2000,120000,analytics_pro,40,0.85,0.40,90,0.50,outbound
+L4,Tiny Studio,media,US,8,1500,support_desk,3,0.40,0.90,150,0.20,cold_list
+L5,Orbit Telecom,telecom,MENA,900,30000,support_desk,35,0.80,0.80,30,0.90,referral
+L6,Lumen Health,health,US,500,20000,crm_suite,25,0.60,0.50,70,0.40,event
+L7,Delta Foods,food,MENA,260,9000,crm_suite,12,0.50,0.30,200,0.30,cold_list
+L8,Atlas Energy,energy,EU,1500,60000,analytics_pro,22,0.75,0.70,40,0.70,inbound

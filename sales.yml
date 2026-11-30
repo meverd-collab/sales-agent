@@ -1,0 +1,35 @@
+name: Sales Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      month:
+        description: "Report month YYYY-MM (empty = latest in data)"
+        required: false
+  schedule:
+    - cron: "0 6 * * 1-5"   # every weekday 06:00 UTC
+  push:
+    paths: ["data/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}  # optional
+          REPORT_MONTH: ${{ github.event.inputs.month }}
+        run: python main.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sales-report
+          path: output/
