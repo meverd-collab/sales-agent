@@ -58,8 +58,10 @@ def validate_input(data):
         if pid in product_ids:
             raise ValueError(f"Duplicate product_id: {pid}")
         product_ids.add(pid)
-        _required_text(p, "currency", pid)
-        _required_text(p, "unit", pid)
+        currency = p.get("currency")
+        unit = p.get("unit")
+        if not isinstance(currency, str) or not currency.strip() or not isinstance(unit, str) or not unit.strip():
+            raise ValueError(f"{pid}.currency and unit are required")
         _number(p.get("list_price"), f"{pid}.list_price", 0.000001)
         _number(p.get("unit_cost"), f"{pid}.unit_cost", 0)
         _number(p.get("min_margin_pct"), f"{pid}.min_margin_pct", 0, 99.99)
