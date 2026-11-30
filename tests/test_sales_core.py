@@ -168,3 +168,18 @@ def test_open_deals_without_closed_month_are_not_counted_as_closed():
     result = analyze_sales(d, "2026-11", today="2026-11-30")
     assert result["sales_performance"][0]["won_count"] == 0
     assert result["sales_performance"][0]["forecast_status"] == "not_estimable"
+
+
+def test_zero_target_is_not_reported_as_above_target():
+    d = sample()
+    d["targets"][0]["monthly_target"] = 0
+    result = analyze_sales(d, "2026-11", today="2026-11-30")
+    assert result["sales_performance"][0]["forecast_status"] == "no_target"
+    assert result["sales_performance"][0]["forecast_attainment"] is None
+
+
+def test_malformed_iso_date_suffix_rejected():
+    d = sample()
+    d["competitor_quotes"][0]["observed_at"] = "2026-11-20-not-a-date"
+    with pytest.raises(ValueError, match="YYYY-MM-DD"):
+        validate_input(d)
