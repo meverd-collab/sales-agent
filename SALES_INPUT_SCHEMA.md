@@ -12,7 +12,7 @@ It reads a JSON object with five arrays: \`products\`, \`leads\`, \`competitor_q
   \`authority\`, \`timeline_days\`, \`engagement\`; optional \`company\`.
 - competitor_quotes: \`product_id\`, \`competitor\`, \`price\`, \`quality\`,
   \`currency\`, \`unit\`, \`observed_at\` (ISO date).
-- deals: \`rep\`, \`amount\`, \`status\` (won/lost/open), \`closed_at\` (YYYY-MM or YYYY-MM-DD).
+- deals: `rep`, `amount`, `status` (won/lost/open); `closed_at` is required for won/lost and may be empty for open deals.
 - targets: \`rep\`, \`monthly_target\`.
 
 ## Rules
