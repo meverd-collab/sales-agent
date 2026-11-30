@@ -128,3 +128,43 @@ def test_all_outputs_are_advisory():
     r = analyze_sales(sample(), "2026-11", today="2026-11-30")
     assert r["safety"]["advisory_only"] is True
     assert r["safety"]["no_customer_contact_or_order_or_payment_is_performed"] is True
+
+
+def test_open_deal_does_not_require_closed_date():
+    d = sample()
+    d["deals"] = [{"rep": "R1", "amount": 250, "status": "open", "closed_at": ""}]
+    assert analyze_sales(d, "2026-11", today="2026-11-30")["sales_performance"][0]["forecast"] is None
+
+
+def test_duplicate_product_id_rejected():
+    d = sample()
+    d["products"].append(copy.deepcopy(d["products"][0]))
+    with pytest.raises(ValueError, match="Duplicate product_id"):
+        validate_input(d)
+
+
+def test_fractional_units_rejected():
+    d = sample()
+    d["leads"][0]["units"] = 1.5
+    with pytest.raises(ValueError, match="whole number"):
+        validate_input(d)
+
+
+def test_invalid_competitor_date_rejected():
+    d = sample()
+    d["competitor_quotes"][0]["observed_at"] = "yesterday"
+    with pytest.raises(ValueError, match="YYYY-MM-DD"):
+        validate_input(d)
+
+
+def test_invalid_report_month_rejected():
+    with pytest.raises(ValueError, match="YYYY-MM"):
+        analyze_sales(sample(), "November 2026", today="2026-11-30")
+
+
+def test_open_deals_without_closed_month_are_not_counted_as_closed():
+    d = sample()
+    d["deals"] = [{"rep": "R1", "amount": 500, "status": "open", "closed_at": ""}]
+    result = analyze_sales(d, "2026-11", today="2026-11-30")
+    assert result["sales_performance"][0]["won_count"] == 0
+    assert result["sales_performance"][0]["forecast_status"] == "not_estimable"
