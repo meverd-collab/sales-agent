@@ -1,13 +1,9 @@
-"""Deterministic, auditable sales analysis.
-
-Input is a JSON object with products, leads, competitor_quotes, deals and targets.
-All monetary values must use the same explicit currency and product unit for each
-product. No external API, scraping, purchase or customer contact is performed.
-"""
+"""Deterministic, auditable sales analysis. No external API or side effects."""
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date
 from statistics import mean
+import re
 
 WEIGHTS = {"budget": .25, "need_fit": .25, "authority": .15, "timeline": .15, "engagement": .20}
 GLOBAL_APPROVAL_DISCOUNT_PCT = 10.0
@@ -24,6 +20,27 @@ def _number(value, name, minimum=None, maximum=None):
     return value
 
 
+def _required_text(row, key, label):
+    value = row.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{label}.{key} is required")
+    return value.strip()
+
+
+def _iso_date(value, label, allow_month=False):
+    if not isinstance(value, str):
+        raise ValueError(f"{label} must be an ISO date")
+    try:
+        if allow_month and re.fullmatch(r"\\d{4}-\\d{2}", value):
+            date.fromisoformat(value + "-01")
+        else:
+            date.fromisoformat(value[:10])
+            if len(value) < 10:
+                raise ValueError
+    except ValueError:
+        raise ValueError(f"{label} must be YYYY-MM or YYYY-MM-DD") from None
+
+
 def validate_input(data):
     if not isinstance(data, dict):
         raise ValueError("Input must be a JSON object")
@@ -32,45 +49,71 @@ def validate_input(data):
             raise ValueError(f"{key} must be a list")
     if not data["products"]:
         raise ValueError("No product records supplied")
-    product_ids = set()
+
+    product_ids, lead_ids, target_reps = set(), set(), set()
     for p in data["products"]:
-        pid = str(p.get("product_id", "")).strip()
-        if not pid or pid in product_ids:
-            raise ValueError("product_id must be present and unique")
+        if not isinstance(p, dict):
+            raise ValueError("Each product must be an object")
+        pid = _required_text(p, "product_id", "product")
+        if pid in product_ids:
+            raise ValueError(f"Duplicate product_id: {pid}")
         product_ids.add(pid)
-        if not p.get("currency") or not p.get("unit"):
-            raise ValueError(f"{pid}: currency and unit are required")
-        list_price = _number(p.get("list_price"), f"{pid}.list_price", 0.000001)
-        cost = _number(p.get("unit_cost"), f"{pid}.unit_cost", 0)
-        margin = _number(p.get("min_margin_pct"), f"{pid}.min_margin_pct", 0, 99.99)
+        _required_text(p, "currency", pid)
+        _required_text(p, "unit", pid)
+        _number(p.get("list_price"), f"{pid}.list_price", 0.000001)
+        _number(p.get("unit_cost"), f"{pid}.unit_cost", 0)
+        _number(p.get("min_margin_pct"), f"{pid}.min_margin_pct", 0, 99.99)
         _number(p.get("max_discount_pct"), f"{pid}.max_discount_pct", 0, 100)
         _number(p.get("our_quality", 1), f"{pid}.our_quality", .01, 1)
-        if cost >= list_price:
-            # Allowed as an input condition, but the product will be marked unviable.
-            pass
-        if margin >= 100:
-            raise ValueError(f"{pid}.min_margin_pct must be below 100")
-    for l in data["leads"]:
-        _number(l.get("budget"), "lead.budget", 0)
-        _number(l.get("units"), "lead.units", 1)
+
+    for lead in data["leads"]:
+        if not isinstance(lead, dict):
+            raise ValueError("Each lead must be an object")
+        lid = _required_text(lead, "lead_id", "lead")
+        if lid in lead_ids:
+            raise ValueError(f"Duplicate lead_id: {lid}")
+        lead_ids.add(lid)
+        _required_text(lead, "product_id", lid)
+        _number(lead.get("budget"), f"{lid}.budget", 0)
+        units = _number(lead.get("units"), f"{lid}.units", 1)
+        if not units.is_integer():
+            raise ValueError(f"{lid}.units must be a whole number")
         for field in ("need_fit", "authority", "engagement"):
-            _number(l.get(field), f"lead.{field}", 0, 1)
-        _number(l.get("timeline_days"), "lead.timeline_days", 0)
-    for q in data["competitor_quotes"]:
-        _number(q.get("price"), "competitor.price", .000001)
-        _number(q.get("quality"), "competitor.quality", .01, 1)
-        if not q.get("product_id") or not q.get("currency") or not q.get("unit") or not q.get("observed_at"):
-            raise ValueError("Competitor quote requires product_id, currency, unit and observed_at")
-    for d in data["deals"]:
-        _number(d.get("amount"), "deal.amount", 0)
-        if d.get("status") not in ("won", "lost", "open"):
+            _number(lead.get(field), f"{lid}.{field}", 0, 1)
+        _number(lead.get("timeline_days"), f"{lid}.timeline_days", 0)
+
+    for quote in data["competitor_quotes"]:
+        if not isinstance(quote, dict):
+            raise ValueError("Each competitor quote must be an object")
+        for field in ("product_id", "competitor", "currency", "unit", "observed_at"):
+            _required_text(quote, field, "competitor_quote")
+        _number(quote.get("price"), "competitor_quote.price", .000001)
+        _number(quote.get("quality"), "competitor_quote.quality", .01, 1)
+        _iso_date(quote["observed_at"], "competitor_quote.observed_at")
+
+    for deal in data["deals"]:
+        if not isinstance(deal, dict):
+            raise ValueError("Each deal must be an object")
+        _required_text(deal, "rep", "deal")
+        _number(deal.get("amount"), "deal.amount", 0)
+        status = deal.get("status")
+        if status not in ("won", "lost", "open"):
             raise ValueError("deal.status must be won, lost or open")
-        if not d.get("rep") or not d.get("closed_at"):
-            raise ValueError("deal requires rep and closed_at (YYYY-MM or YYYY-MM-DD)")
-    for t in data["targets"]:
-        _number(t.get("monthly_target"), "target.monthly_target", 0)
-        if not t.get("rep"):
-            raise ValueError("target.rep is required")
+        closed = deal.get("closed_at", "")
+        if status in ("won", "lost"):
+            _iso_date(closed, "deal.closed_at", allow_month=True)
+        elif closed:
+            _iso_date(closed, "deal.closed_at", allow_month=True)
+
+    for target in data["targets"]:
+        if not isinstance(target, dict):
+            raise ValueError("Each target must be an object")
+        rep = _required_text(target, "rep", "target")
+        if rep in target_reps:
+            raise ValueError(f"Duplicate target for rep: {rep}")
+        target_reps.add(rep)
+        _number(target.get("monthly_target"), "target.monthly_target", 0)
+
     return True
 
 
@@ -101,7 +144,16 @@ def _latest_comparable_quotes(product, quotes, today, max_age_days):
 def analyze_sales(data, report_month=None, today=None, max_quote_age_days=30):
     validate_input(data)
     today = date.fromisoformat(today) if isinstance(today, str) else (today or date.today())
-    month = report_month or max((d["closed_at"][:7] for d in data["deals"]), default=today.strftime("%Y-%m"))
+    if not isinstance(today, date):
+        raise ValueError("today must be a date or YYYY-MM-DD")
+    if isinstance(max_quote_age_days, bool) or not isinstance(max_quote_age_days, int) or max_quote_age_days < 0:
+        raise ValueError("max_quote_age_days must be a non-negative integer")
+    month = report_month or max((d.get("closed_at", "")[:7] for d in data["deals"]
+                                 if d["status"] in ("won", "lost") and d.get("closed_at")), default=today.strftime("%Y-%m"))
+    if not isinstance(month, str) or not re.fullmatch(r"\\d{4}-\\d{2}", month):
+        raise ValueError("report_month must use YYYY-MM")
+    _iso_date(month, "report_month", allow_month=True)
+
     products = {p["product_id"]: p for p in data["products"]}
     market = {}
     for pid, p in products.items():
@@ -119,11 +171,12 @@ def analyze_sales(data, report_month=None, today=None, max_quote_age_days=30):
                        "average_price": round(mean(q["price"] for q in quotes), 2),
                        "max_price": max(q["price"] for q in quotes),
                        "value_parity_price": round(parity, 2), "position": position}
+
     scored = []
     for lead in data["leads"]:
         p = products.get(lead["product_id"])
         if p is None:
-            scored.append({"lead_id": lead.get("lead_id"), "score": None, "tier": "UNSCORABLE",
+            scored.append({"lead_id": lead["lead_id"], "score": None, "tier": "UNSCORABLE",
                            "reason": "Unknown product_id; lead excluded from proposal."})
             continue
         budget_ratio = min(1.0, lead["budget"] / (lead["units"] * p["list_price"]))
@@ -138,11 +191,13 @@ def analyze_sales(data, report_month=None, today=None, max_quote_age_days=30):
                        "next_action": {"HOT": "Prioritize personal contact and qualify buying process",
                                        "WARM": "Send relevant information and schedule follow-up",
                                        "COLD": "Low-cost nurture; do not spend high-touch sales time"}[tier]})
+
     proposals = []
+    leads_by_id = {l["lead_id"]: l for l in data["leads"]}
     for item in scored:
         if item["tier"] not in ("HOT", "WARM"):
             continue
-        lead = next(x for x in data["leads"] if x["lead_id"] == item["lead_id"])
+        lead = leads_by_id[item["lead_id"]]
         p = products[lead["product_id"]]
         floor_margin = p["unit_cost"] / (1 - p["min_margin_pct"] / 100)
         max_discount_floor = p["list_price"] * (1 - p["max_discount_pct"] / 100)
@@ -169,6 +224,7 @@ def analyze_sales(data, report_month=None, today=None, max_quote_age_days=30):
                           "gross_margin_pct": margin, "total": round(units * offer, 2),
                           "needs_human_approval": discount > GLOBAL_APPROVAL_DISCOUNT_PCT,
                           "approval_reason": "Discount exceeds 10% policy threshold" if discount > GLOBAL_APPROVAL_DISCOUNT_PCT else None})
+
     performance = []
     for target in data["targets"]:
         rep = target["rep"]
@@ -193,7 +249,8 @@ def analyze_sales(data, report_month=None, today=None, max_quote_age_days=30):
                                 ("above_target" if forecast >= target_amount else "below_target"),
                             "caveat": "Forecast omitted until at least one won/lost deal exists in the selected month." if forecast is None else
                                 "Simple historical win-rate forecast; not stage- or age-adjusted."})
-    return {"status": "completed", "report_month": month, "currency_note": "Compare monetary values only within matching currency and product unit.",
+    return {"status": "completed", "report_month": month,
+            "currency_note": "Compare monetary values only within matching currency and product unit.",
             "lead_scores": scored, "market_positions": list(market.values()),
             "proposals": proposals, "sales_performance": performance,
             "safety": {"advisory_only": True, "human_approval_required_for_discount_over_10_percent": True,
