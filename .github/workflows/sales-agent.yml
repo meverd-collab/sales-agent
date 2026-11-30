@@ -1,0 +1,40 @@
+name: Sales Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      input_path:
+        description: "Repository path to a real sales_input.json file"
+        required: true
+        default: "data/sales_input.json"
+      report_month:
+        description: "Report month YYYY-MM (optional)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile package
+        run: python -m compileall -q src main.py
+      - name: Run deterministic sales analysis
+        env:
+          INPUT_PATH: ${{ github.event.inputs.input_path }}
+          REPORT_MONTH: ${{ github.event.inputs.report_month }}
+        run: |
+          args=(--input "$INPUT_PATH")
+          if [ -n "$REPORT_MONTH" ]; then args+=(--month "$REPORT_MONTH"); fi
+          python main.py "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sales-agent-report
+          path: output/
+          if-no-files-found: error
