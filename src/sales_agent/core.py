@@ -31,7 +31,7 @@ def _iso_date(value, label, allow_month=False):
     if not isinstance(value, str):
         raise ValueError(f"{label} must be an ISO date")
     try:
-        if allow_month and re.fullmatch(r"\\d{4}-\\d{2}", value):
+        if allow_month and re.fullmatch(r"\d{4}-\d{2}", value):
             date.fromisoformat(value + "-01")
         else:
             date.fromisoformat(value[:10])
@@ -150,7 +150,7 @@ def analyze_sales(data, report_month=None, today=None, max_quote_age_days=30):
         raise ValueError("max_quote_age_days must be a non-negative integer")
     month = report_month or max((d.get("closed_at", "")[:7] for d in data["deals"]
                                  if d["status"] in ("won", "lost") and d.get("closed_at")), default=today.strftime("%Y-%m"))
-    if not isinstance(month, str) or not re.fullmatch(r"\\d{4}-\\d{2}", month):
+    if not isinstance(month, str) or not re.fullmatch(r"\d{4}-\d{2}", month):
         raise ValueError("report_month must use YYYY-MM")
     _iso_date(month, "report_month", allow_month=True)
 
