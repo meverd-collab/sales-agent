@@ -34,7 +34,7 @@ def _iso_date(value, label, allow_month=False):
         if allow_month and re.fullmatch(r"\d{4}-\d{2}", value):
             date.fromisoformat(value + "-01")
         else:
-            date.fromisoformat(value[:10])
+            date.fromisoformat(value)
             if len(value) < 10:
                 raise ValueError
     except ValueError:
@@ -246,7 +246,8 @@ def analyze_sales(data, report_month=None, today=None, max_quote_age_days=30):
                             "target_attainment": round(won_amount / target_amount, 3) if target_amount else None,
                             "forecast_attainment": round(forecast / target_amount, 3) if forecast is not None and target_amount else None,
                             "forecast_status": "not_estimable" if forecast is None else
-                                ("above_target" if forecast >= target_amount else "below_target"),
+                                ("no_target" if target_amount <= 0 else
+                                 ("above_target" if forecast >= target_amount else "below_target")),
                             "caveat": "Forecast omitted until at least one won/lost deal exists in the selected month." if forecast is None else
                                 "Simple historical win-rate forecast; not stage- or age-adjusted."})
     return {"status": "completed", "report_month": month,
