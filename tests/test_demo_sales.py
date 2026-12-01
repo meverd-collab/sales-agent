@@ -56,3 +56,5 @@ def test_duplicate_product_id_is_rejected():
         assert "Duplicate product_id" in str(exc)
     else:
         raise AssertionError("Duplicate product_id should be rejected")
+
+# Regression suite uses only explicitly synthetic demo records.
