@@ -1,3 +1,7 @@
+"""Legacy v1 tests retained for reference; v2 has its own offline test suite."""
+import pytest
+pytest.skip("Legacy v1 tests target the removed src/sales_agent agents/tools package.", allow_module_level=True)
+
 import sys
 from pathlib import Path
 
