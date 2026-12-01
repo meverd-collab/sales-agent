@@ -1,12 +1,17 @@
 name: Sales Agent
 
 on:
+  push:
+    branches: ["main"]
+    paths:
+      - "data/demo_sales_input.json"
+      - ".github/workflows/sales-agent.yml"
   workflow_dispatch:
     inputs:
       input_path:
         description: "Repository path to a real sales_input.json file"
         required: true
-        default: "data/sales_input.json"
+        default: "data/demo_sales_input.json"
       report_month:
         description: "Report month YYYY-MM (optional)"
         required: false
@@ -27,8 +32,8 @@ jobs:
         run: python -m compileall -q src main.py
       - name: Run deterministic sales analysis
         env:
-          INPUT_PATH: ${{ github.event.inputs.input_path }}
-          REPORT_MONTH: ${{ github.event.inputs.report_month }}
+          INPUT_PATH: ${{ github.event.inputs.input_path || 'data/demo_sales_input.json' }}
+          REPORT_MONTH: ${{ github.event.inputs.report_month || '2026-11' }}
         run: |
           args=(--input "$INPUT_PATH")
           if [ -n "$REPORT_MONTH" ]; then args+=(--month "$REPORT_MONTH"); fi
