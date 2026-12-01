@@ -1,0 +1,132 @@
+{
+  "products": [
+    {
+      "product_id": "DEMO-TAPE-01",
+      "currency": "IRR",
+      "unit": "roll",
+      "list_price": 1000000,
+      "unit_cost": 700000,
+      "min_margin_pct": 20,
+      "max_discount_pct": 20,
+      "our_quality": 0.95
+    }
+  ],
+  "leads": [
+    {
+      "lead_id": "DEMO-LEAD-HOT",
+      "company": "DEMO Wholesale A",
+      "product_id": "DEMO-TAPE-01",
+      "budget": 1200000,
+      "units": 1,
+      "need_fit": 1,
+      "authority": 1,
+      "timeline_days": 10,
+      "engagement": 1
+    },
+    {
+      "lead_id": "DEMO-LEAD-WARM",
+      "company": "DEMO Retail B",
+      "product_id": "DEMO-TAPE-01",
+      "budget": 2000000,
+      "units": 2,
+      "need_fit": 0.8,
+      "authority": 0.6,
+      "timeline_days": 45,
+      "engagement": 0.6
+    },
+    {
+      "lead_id": "DEMO-LEAD-COLD",
+      "company": "DEMO Prospect C",
+      "product_id": "DEMO-TAPE-01",
+      "budget": 300000,
+      "units": 1,
+      "need_fit": 0.2,
+      "authority": 0.2,
+      "timeline_days": 180,
+      "engagement": 0.1
+    }
+  ],
+  "competitor_quotes": [
+    {
+      "product_id": "DEMO-TAPE-01",
+      "competitor": "DEMO Competitor A",
+      "price": 800000,
+      "quality": 0.9,
+      "currency": "IRR",
+      "unit": "roll",
+      "observed_at": "2026-11-25"
+    },
+    {
+      "product_id": "DEMO-TAPE-01",
+      "competitor": "DEMO Competitor B",
+      "price": 820000,
+      "quality": 0.95,
+      "currency": "IRR",
+      "unit": "roll",
+      "observed_at": "2026-11-20"
+    },
+    {
+      "product_id": "DEMO-TAPE-01",
+      "competitor": "DEMO Stale Quote",
+      "price": 500000,
+      "quality": 0.9,
+      "currency": "IRR",
+      "unit": "roll",
+      "observed_at": "2026-10-01"
+    },
+    {
+      "product_id": "DEMO-TAPE-01",
+      "competitor": "DEMO Wrong Currency",
+      "price": 700,
+      "quality": 0.9,
+      "currency": "USD",
+      "unit": "roll",
+      "observed_at": "2026-11-28"
+    },
+    {
+      "product_id": "DEMO-TAPE-01",
+      "competitor": "DEMO Future Quote",
+      "price": 600000,
+      "quality": 0.9,
+      "currency": "IRR",
+      "unit": "roll",
+      "observed_at": "2026-12-05"
+    }
+  ],
+  "deals": [
+    {
+      "rep": "DEMO-Ali",
+      "amount": 2000000,
+      "status": "won",
+      "closed_at": "2026-11-05"
+    },
+    {
+      "rep": "DEMO-Ali",
+      "amount": 1000000,
+      "status": "lost",
+      "closed_at": "2026-11-12"
+    },
+    {
+      "rep": "DEMO-Ali",
+      "amount": 1000000,
+      "status": "open",
+      "closed_at": ""
+    },
+    {
+      "rep": "DEMO-Sara",
+      "amount": 1500000,
+      "status": "open",
+      "closed_at": ""
+    }
+  ],
+  "targets": [
+    {
+      "rep": "DEMO-Ali",
+      "monthly_target": 3000000
+    },
+    {
+      "rep": "DEMO-Sara",
+      "monthly_target": 2500000
+    }
+  ]
+}
