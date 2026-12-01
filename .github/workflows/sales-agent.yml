@@ -2,9 +2,10 @@ name: Sales Agent
 
 on:
   push:
-    branches: ["main"]
+    branches: ["**"]
     paths:
       - "data/demo_sales_input.json"
+      - "main.py"
       - ".github/workflows/sales-agent.yml"
   workflow_dispatch:
     inputs:
