@@ -1,5 +1,6 @@
 """Sales Agent v2 entry point. Offline and deterministic; no LLM calls."""
 import argparse, json, os, sys
+from datetime import datetime, timezone
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
@@ -18,6 +19,23 @@ def main():
     else:
         data = json.loads(input_path.read_text(encoding="utf-8"))
         result = analyze_sales(data, report_month=args.month)
+    # Emit the common MEVERD envelope fields and a machine-readable approval queue.
+    result["schema_version"] = "1.0"
+    result["manager_id"] = "sales"
+    result["report_id"] = f"sales-{os.getenv('GITHUB_RUN_ID', 'local-demo')}"
+    result["generated_at"] = datetime.now(timezone.utc).isoformat()
+    result["data_status"] = "insufficient_data" if result.get("status") == "insufficient_data" else "partial"
+    result["agent_version"] = "2.0"
+    result["demo_mode"] = input_path.name.startswith("demo_")
+    result["execution_performed"] = False
+    result["analysis_performed"] = result.get("status") != "insufficient_data"
+    result.setdefault("assumptions", []).append("Sales output is advisory; input coverage and source records require independent validation.")
+    result.setdefault("unknowns", []).append("Customer contact, order, payment and contract execution are outside this agent's authority.")
+    result["approval_required_actions"] = [
+        f"Human approval required before presenting discount {p.get('discount_pct')}% to lead {p.get('lead_id')}."
+        for p in result.get("proposals", []) if p.get("needs_human_approval") is True
+    ]
+    result["data_quality"] = {"overall_status": "unverified", "warnings": ["No live CRM or accounting source verification was performed."]}
     (output / "sales_report.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     lines = ["# گزارش مدیر فروش", "", f"**وضعیت:** {result.get('status', 'unknown')}", ""]
     if result["status"] == "insufficient_data":
