@@ -1,6 +1,6 @@
 """Mission-scoped, evidence-preserving specialist analysis for MEVERD pilot reports."""
 from __future__ import annotations
-import argparse, json
+import argparse, json, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -35,6 +35,106 @@ def extract_unit_economics_inputs(manager: str, source: dict) -> list[dict]:
         cleaned.append(dict(item))
     return cleaned
 
+def build_crm_lead_handoff(source: dict) -> dict:
+    """Create a minimal, provenance-gated CRM intake from supplied public business leads."""
+    raw = source.get("buyer_leads", [])
+    if raw is None:
+        raw = []
+    if not isinstance(raw, list):
+        raise ValueError("buyer_leads must be a list")
+    mission_id = source.get("mission_id")
+    accepted, rejected = [], []
+    seen = set()
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            rejected.append({"index": index, "reason": "lead_not_object"})
+            continue
+        name = item.get("business_name") or item.get("company") or item.get("name")
+        source_url = item.get("source_url") or item.get("url") or item.get("source")
+        captured = item.get("captured_at_utc") or item.get("captured_at")
+        source_id = item.get("source_id")
+        provenance = item.get("source_provenance")
+        if isinstance(provenance, dict):
+            source_url = source_url or provenance.get("source_url")
+            captured = captured or provenance.get("captured_at_utc")
+            source_id = source_id or provenance.get("source_id")
+        evidence_id = item.get("evidence_id") or (provenance.get("evidence_id") if isinstance(provenance, dict) else None)
+        if not isinstance(name, str) or not name.strip():
+            rejected.append({"index": index, "reason": "business_name_missing"})
+            continue
+        if not isinstance(source_url, str) or not source_url.startswith("https://"):
+            rejected.append({"index": index, "reason": "https_source_url_missing"})
+            continue
+        if not isinstance(captured, str) or not captured.strip() or not isinstance(source_id, str) or not source_id.strip():
+            rejected.append({"index": index, "reason": "source_id_or_capture_timestamp_missing"})
+            continue
+        if not isinstance(evidence_id, str) or not evidence_id.strip():
+            rejected.append({"index": index, "reason": "source_evidence_id_missing"})
+            continue
+        key = (source_id, evidence_id)
+        if key in seen:
+            rejected.append({"index": index, "reason": "duplicate_source_evidence"})
+            continue
+        seen.add(key)
+        accepted.append({
+            "lead_id": hashlib.sha256((mission_id + "|" + source_id + "|" + evidence_id).encode("utf-8")).hexdigest()[:20],
+            "business_name": name.strip(),
+            "source_id": source_id,
+            "source_evidence_id": evidence_id,
+            "source_url": source_url,
+            "captured_at_utc": captured,
+            "evidence_status": "observed",
+            "verified": False,
+            "customer_status": "unverified_public_prospect",
+            "contact_allowed": False,
+            "demand_confirmed": False,
+        })
+    return {
+        "schema_version": "meverd.crm-lead-handoff.v1",
+        "mission_id": mission_id,
+        "leads": accepted,
+        "summary": {
+            "public_leads_received": len(raw),
+            "crm_leads_accepted": len(accepted),
+            "leads_rejected_for_missing_or_invalid_provenance": len(rejected),
+            "verified_customers": 0,
+            "contacted": 0,
+            "consent_obtained": 0,
+            "demand_confirmed": 0,
+        },
+        "rejected": rejected[:50],
+        "policy": "public business prospect only; no personal contact details, outreach, consent, customer verification or demand inference",
+    }
+
+
+def summarize_candidate_register(register: dict | None, mission_id: str) -> dict:
+    if register is None:
+        return {"status": "missing", "candidate_count": 0, "seller_offer_observation_count": 0}
+    if not isinstance(register, dict) or register.get("schema_version") != "meverd.market-candidate-register.v1":
+        raise ValueError("unsupported market candidate register")
+    if register.get("mission_id") != mission_id:
+        raise ValueError("market candidate register mission_id mismatch")
+    summary = register.get("summary")
+    candidates = register.get("candidates")
+    if not isinstance(summary, dict) or not isinstance(candidates, list):
+        raise ValueError("candidate register has invalid shape")
+    if summary.get("candidate_count") != len(candidates):
+        raise ValueError("candidate register candidate_count mismatch")
+    for item in candidates:
+        if not isinstance(item, dict) or item.get("mission_id") != mission_id:
+            raise ValueError("cross-mission or malformed candidate rejected")
+        if item.get("verified") is not False or item.get("sku_match_confirmed") is not False or item.get("demand_status") != "not_assessed":
+            raise ValueError("candidate register contains an unsupported evidence upgrade")
+    return {
+        "status": "observed_only",
+        "candidate_count": len(candidates),
+        "seller_offer_observation_count": summary.get("seller_offer_observation_count", 0),
+        "verified_evidence_count": summary.get("verified_evidence_count", 0),
+        "confirmed_demand_count": summary.get("confirmed_demand_count", 0),
+        "sku_matches_confirmed": summary.get("sku_matches_confirmed", 0),
+    }
+
+
 def analyse(manager: str, source: dict) -> dict:
     if manager not in {"procurement","sales","cfo","data_analyst"}: raise ValueError("unsupported specialist")
     if source.get("manager_id") != manager: raise ValueError("source report manager_id mismatch")
@@ -60,10 +160,17 @@ def analyse(manager: str, source: dict) -> dict:
         result["recommendations"]=["Compare candidates against one fixed specification: 50 mm width, 90-yard length, thickness/micron, roll weight, adhesive type and carton quantity.","Keep purchase blocked until dated written quotes, stock confirmation, freight, sample test and credit terms are documented."]
     elif manager=="sales":
         leads=int(findings.get("public_leads_identified",0)); buyers=int(findings.get("verified_buyers",0)); contacted=int(findings.get("contacted",0)); demand=int(findings.get("customer_demand_confirmed",0))
-        result["findings"]={"public_business_leads":leads,"verified_buyers":buyers,"contacted_with_permission":contacted,"confirmed_demand":demand,
-          "conversion_rate":"not calculable: no verified buyer/contact outcomes","analysis":"A public business lead is a prospecting hypothesis, not proof of tape consumption or purchasing intent."}
-        result["risks"]=["directory entries may be stale","industry fit does not prove tape consumption","no customer demand is confirmed"]
-        result["recommendations"]=["Prioritize carton makers, fulfillment/warehouse operators and wholesalers as hypotheses, then verify actual tape use and monthly consumption.","Prepare a discovery script, but do not contact prospects until owner approval."]
+        handoff = build_crm_lead_handoff(source)
+        candidate_summary = summarize_candidate_register(source.get("market_candidate_register"), source["mission_id"])
+        result["crm_handoff"] = handoff
+        result["findings"]={"public_business_leads":leads,"crm_leads_accepted":handoff["summary"]["crm_leads_accepted"],
+          "crm_leads_rejected":handoff["summary"]["leads_rejected_for_missing_or_invalid_provenance"],
+          "verified_buyers":buyers,"contacted_with_permission":contacted,"confirmed_demand":demand,
+          "market_candidate_register":candidate_summary,
+          "conversion_rate":"not calculable: no verified buyer/contact outcomes",
+          "analysis":"Public business listings are unverified prospects. Product listings are not evidence of buyer demand or purchasing intent."}
+        result["risks"]=["public directory entries may be stale","industry fit does not prove tape consumption","no customer demand is confirmed","lead records without source evidence IDs or timestamps are excluded from CRM handoff"]
+        result["recommendations"]=["Prioritize business segments only as prospecting hypotheses; verify actual tape use and monthly consumption using approved methods.","Use the CRM handoff for traceable public-business prospect records; no personal contact data is transferred.","Prepare a discovery script, but do not contact prospects until owner approval."]
     elif manager=="cfo":
         result["findings"]={"profitability_calculated":False,"break_even_calculated":False,"cash_capacity_verified":False,
           "formal_quotes_available":int(findings.get("formal_supplier_quotes",0))>0,
