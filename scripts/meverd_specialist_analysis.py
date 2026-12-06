@@ -89,14 +89,19 @@ def build_crm_lead_handoff(source: dict) -> dict:
             "contact_allowed": False,
             "demand_confirmed": False,
         })
+    intake = source.get("buyer_lead_intake_summary", {})
+    source_count = intake.get("source_records_received", len(raw)) if isinstance(intake, dict) else len(raw)
+    omitted_count = intake.get("records_omitted_for_incomplete_or_invalid_provenance", max(0, source_count - len(raw))) if isinstance(intake, dict) else max(0, source_count - len(raw))
+    rejected_count = len(rejected) + omitted_count
     return {
         "schema_version": "meverd.crm-lead-handoff.v1",
         "mission_id": mission_id,
         "leads": accepted,
         "summary": {
-            "public_leads_received": len(raw),
+            "public_leads_received": source_count,
             "crm_leads_accepted": len(accepted),
-            "leads_rejected_for_missing_or_invalid_provenance": len(rejected),
+            "leads_rejected_for_missing_or_invalid_provenance": rejected_count,
+            "source_records_omitted_before_sales_analysis": omitted_count,
             "verified_customers": 0,
             "contacted": 0,
             "consent_obtained": 0,
