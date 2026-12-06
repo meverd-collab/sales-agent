@@ -208,10 +208,20 @@ FUNNEL_EVENT_FIELDS = {
     "lead_qualified": {"qualification_record_id"},
     "opportunity_qualified": {"product_id", "sku_match_evidence_id", "need_evidence_id", "demand_confirmation_id"},
     "quote_prepared": {"quote_id", "quote_record_id", "quote_valid_until", "currency", "unit", "price"},
-    "quote_sent": {"approval_id"},
+    "quote_sent": {"approval_id", "quote_dispatch_record_id"},
     "order_confirmed": {"order_id", "order_record_id"},
     "fulfilled": {"delivery_id", "delivery_record_id"},
     "paid": {"payment_id", "payment_record_id", "currency", "amount"},
+    "lost": {"loss_reason_id"},
+}
+FUNNEL_EVIDENCE_FIELDS = {
+    "lead_qualified": {"qualification_record_id"},
+    "opportunity_qualified": {"sku_match_evidence_id", "need_evidence_id", "demand_confirmation_id"},
+    "quote_prepared": {"quote_record_id"},
+    "quote_sent": {"quote_dispatch_record_id"},
+    "order_confirmed": {"order_record_id"},
+    "fulfilled": {"delivery_record_id"},
+    "paid": {"payment_record_id"},
     "lost": {"loss_reason_id"},
 }
 FUNNEL_COMMON_FIELDS = {"event_id", "mission_id", "lead_id", "stage", "observed_at",
@@ -262,6 +272,8 @@ def extract_sales_funnel_events(manager: str, source: dict) -> list[dict]:
         required = FUNNEL_EVENT_FIELDS[stage]
         if any(field not in event for field in required):
             raise ValueError(f"sales_funnel_events[{index}] missing stage evidence fields")
+        if not FUNNEL_EVIDENCE_FIELDS.get(stage, set()).issubset(set(evidence_ids)):
+            raise ValueError(f"sales_funnel_events[{index}] stage evidence IDs must be included in evidence_ids")
         clean = {key: event[key] for key in FUNNEL_COMMON_FIELDS}
         clean.update({key: event[key] for key in required})
         if stage == "quote_prepared":
