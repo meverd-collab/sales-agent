@@ -14,7 +14,7 @@ def event(**changes):
         "lead_id": "LEAD-1", "stage": "lead_qualified",
         "observed_at": "2026-12-01T10:00:00Z",
         "source_id": "crm-record", "source_url": "https://example.com/evidence/1",
-        "evidence_ids": ["EVD-1"], "qualification_record_id": "QUAL-1",
+        "evidence_ids": ["EVD-1", "QUAL-1"], "qualification_record_id": "QUAL-1",
     }
     item.update(changes)
     return item
