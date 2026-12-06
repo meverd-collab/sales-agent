@@ -49,7 +49,7 @@ def build_crm_lead_handoff(source: dict) -> dict:
         if not isinstance(item, dict):
             rejected.append({"index": index, "reason": "lead_not_object"})
             continue
-        name = item.get("business_name") or item.get("company") or item.get("name")
+        name = item.get("business_name") or item.get("company")
         source_url = item.get("source_url") or item.get("url") or item.get("source")
         captured = item.get("captured_at_utc") or item.get("captured_at")
         source_id = item.get("source_id")
