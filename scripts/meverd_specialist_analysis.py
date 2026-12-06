@@ -233,7 +233,7 @@ def extract_sales_funnel_events(manager: str, source: dict) -> list[dict]:
     mission_id = source.get("mission_id")
     allowed = set(FUNNEL_EVENT_FIELDS)
     if manager == "sales":
-        allowed -= {"order_confirmed", "fulfilled", "paid"}
+        allowed -= {"order_confirmed", "fulfilled", "paid", "opportunity_qualified"}
     accepted = []
     for index, event in enumerate(raw):
         if not isinstance(event, dict):
